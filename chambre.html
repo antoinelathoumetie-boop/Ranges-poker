@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chambre</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #000; color: #fff; font-family: sans-serif; }
+    #app { background: #000; min-height: 100vh; position: relative; max-width: 480px; margin: 0 auto; }
+    .page { display: none; background: #000; min-height: 100vh; }
+    .page.active { display: block; }
+    .topbar { display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; border-bottom: 0.5px solid #333; }
+    .topbar-title { font-size: 15px; font-weight: 500; color: #fff; flex: 1; text-align: center; }
+    .icon-btn { width: 36px; height: 36px; border: 0.5px solid #555; border-radius: 8px; background: transparent; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; position: relative; }
+    .icon-btn:hover { border-color: #fff; }
+    .search-wrap { flex: 1; display: flex; align-items: center; gap: 8px; background: #111; border: 0.5px solid #444; border-radius: 8px; padding: 0 12px; }
+    .search-wrap input { background: transparent; border: none; outline: none; color: #fff; font-size: 14px; width: 100%; padding: 8px 0; }
+    .search-wrap input::placeholder { color: #666; }
+    .furniture-list { padding: 20px; display: flex; flex-direction: column; gap: 24px; }
+    .furniture-card { border: 0.5px solid #333; border-radius: 12px; padding: 16px; cursor: pointer; transition: border-color 0.2s; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .furniture-card:hover { border-color: #fff; }
+    .furniture-card .furniture-name { font-size: 14px; color: #ccc; }
+    .detail-container { padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .detail-hint { font-size: 12px; color: #666; }
+    .objects-grid { padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .object-card { border: 0.5px solid #333; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .object-card .obj-name { font-size: 13px; color: #ccc; text-align: center; }
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.88); align-items: center; justify-content: center; z-index: 100; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: #111; border: 0.5px solid #444; border-radius: 14px; padding: 24px; width: 90%; max-width: 360px; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .modal h3 { font-size: 15px; font-weight: 500; color: #fff; }
+    .modal input, .modal select { background: #000; border: 0.5px solid #555; border-radius: 8px; color: #fff; font-size: 14px; padding: 9px 12px; outline: none; width: 100%; }
+    .modal input:focus, .modal select:focus { border-color: #fff; }
+    .modal-actions { display: flex; gap: 10px; }
+    .btn-cancel { flex: 1; padding: 9px; border: 0.5px solid #555; border-radius: 8px; background: transparent; color: #888; cursor: pointer; font-size: 14px; }
+    .btn-confirm { flex: 1; padding: 9px; border: 0.5px solid #fff; border-radius: 8px; background: #fff; color: #000; cursor: pointer; font-size: 14px; font-weight: 500; }
+    .btn-confirm:disabled { opacity: 0.4; cursor: not-allowed; }
+    .search-result-info { padding: 4px 20px 8px; font-size: 12px; color: #888; }
+    .case-hover:hover { fill: rgba(255,255,255,0.08) !important; }
+    @keyframes blink-border { 0%,100%{stroke:#fff;stroke-opacity:1} 50%{stroke:#fff;stroke-opacity:0.1} }
+    .case-blink { fill: rgba(255,255,255,0.30) !important; animation: blink-border 1.2s ease-in-out infinite; }
+    .plus-menu { display: none; position: absolute; top: 42px; right: 0; background: #1a1a1a; border: 0.5px solid #444; border-radius: 10px; overflow: hidden; z-index: 200; min-width: 190px; box-shadow: 0 4px 20px rgba(0,0,0,0.6); }
+    .plus-menu.open { display: block; }
+    .plus-menu-item { padding: 12px 16px; font-size: 14px; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 10px; border-bottom: 0.5px solid #2a2a2a; }
+    .plus-menu-item:last-child { border-bottom: none; }
+    .plus-menu-item:hover { background: #2a2a2a; }
+    .generating-indicator { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #666; padding: 4px 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width: 12px; height: 12px; border: 1.5px solid #333; border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
+    .delete-btn { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0.5px solid #555; border-radius: 6px; background: #111; color: #888; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.15s; z-index: 10; }
+    .furniture-card:hover .delete-btn, .object-card:hover .delete-btn { opacity: 1; }
+    .delete-btn:hover { border-color: #e55; color: #e55; background: #1a0a0a; }
+    .furniture-card { position: relative; }
+    .object-card { position: relative; }
+    .btn-delete-confirm { flex: 1; padding: 9px; border: 0.5px solid #e55; border-radius: 8px; background: transparent; color: #e55; cursor: pointer; font-size: 14px; }
+    .btn-delete-confirm:hover { background: #1a0a0a; }
+    /* Blocs ajouter */
+    .add-bloc { background: #0a0a0a; border: 0.5px solid #2a2a2a; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .add-bloc-title { font-size: 14px; font-weight: 500; color: #fff; }
+    .add-bloc-desc { font-size: 12px; color: #666; line-height: 1.5; }
+    .file-input { font-size: 13px; color: #aaa; padding: 6px 0; border: none; background: transparent; width: 100%; cursor: pointer; }
+    .or-divider { display: flex; align-items: center; gap: 10px; }
+    .or-divider::before, .or-divider::after { content:''; flex:1; height: 0.5px; background: #2a2a2a; }
+    .or-divider span { font-size: 11px; color: #444; font-weight: 500; letter-spacing: 1px; }
+    /* Étapes */
+    .step-row { display: flex; gap: 10px; align-items: flex-start; }
+    .step-num { width: 24px; height: 24px; border-radius: 50%; background: #222; border: 0.5px solid #444; color: #fff; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+    .step-content { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .step-label { font-size: 13px; color: #ccc; font-weight: 500; }
+    .step-prompt { background: #000; border: 0.5px solid #222; border-radius: 8px; padding: 8px 10px; font-size: 10px; color: #666; line-height: 1.6; word-break: break-word; }
+    .step-btn-copy { padding: 7px 12px; background: #1a1a1a; border: 0.5px solid #444; border-radius: 8px; color: #ccc; font-size: 12px; cursor: pointer; text-align: left; }
+    .step-btn-copy:hover { border-color: #fff; color: #fff; }
+    .step-btn-claude { padding: 9px 12px; background: #fff; border: none; border-radius: 8px; color: #000; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .step-btn-claude:hover { background: #e8e8e8; }
+    .svg-textarea { background: #000; border: 0.5px solid #333; border-radius: 8px; color: #aaa; font-size: 11px; padding: 8px; outline: none; width: 100%; height: 65px; resize: none; font-family: monospace; }
+    .svg-textarea:focus { border-color: #555; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- PAGE ACCUEIL -->
+  <div class="page active" id="page-home">
+    <div class="topbar">
+      <div class="search-wrap">
+        <svg width="16" height="16" fill="none" stroke="#888" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="search-input" placeholder="Rechercher un objet…" oninput="doSearch(this.value)">
+      </div>
+      <button class="icon-btn" onclick="togglePlusMenu('plus-menu-home', event)">+
+        <div class="plus-menu" id="plus-menu-home">
+          <div class="plus-menu-item" onclick="openAddFurniture()">🪑 Nouveau meuble</div>
+          <div class="plus-menu-item" onclick="openAddObjectFromHome()">📦 Nouvel objet</div>
+        </div>
+      </button>
+    </div>
+    <div id="search-info" class="search-result-info" style="display:none"></div>
+    <div class="furniture-list" id="furniture-list"></div>
+  </div>
+
+  <!-- PAGE DÉTAIL MEUBLE -->
+  <div class="page" id="page-detail">
+    <div class="topbar">
+      <button class="icon-btn" onclick="showPage('home')">←</button>
+      <span class="topbar-title" id="detail-title">Meuble</span>
+      <button class="icon-btn" onclick="togglePlusMenu('plus-menu-detail', event)">+
+        <div class="plus-menu" id="plus-menu-detail">
+          <div class="plus-menu-item" onclick="openAddCase()">⬜ Nouvelle case</div>
+          <div class="plus-menu-item" onclick="openAddObjectFromHome()">📦 Nouvel objet</div>
+        </div>
+      </button>
+    </div>
+    <div class="detail-container" id="detail-container"></div>
+  </div>
+
+  <!-- PAGE OBJETS -->
+  <div class="page" id="page-objects">
+    <div class="topbar">
+      <button class="icon-btn" onclick="showPage('detail')">←</button>
+      <span class="topbar-title" id="objects-title">Case</span>
+      <button class="icon-btn" onclick="openAddObject()">+</button>
+    </div>
+    <div class="objects-grid" id="objects-grid"></div>
+  </div>
+
+  <!-- MODAL : ajouter meuble -->
+  <div class="modal-overlay" id="modal-add-furniture">
+    <div class="modal">
+      <h3>✨ Nouveau meuble</h3>
+      <input id="in-furniture-name" placeholder="Nom du meuble (ex: Étagère bleue)">
+      <input id="in-furniture-cases" type="number" min="1" max="10" value="3" placeholder="Nombre de cases">
+
+      <!-- BLOC A : Photo directe -->
+      <div class="add-bloc">
+        <div class="add-bloc-title">📷 Ajouter une photo</div>
+        <p class="add-bloc-desc">Prends une photo du meuble et ajoute-la directement.</p>
+        <input type="file" id="in-furniture-photo" accept="image/*" class="file-input">
+        <div id="furniture-photo-preview" style="display:none;margin-top:6px;border-radius:8px;overflow:hidden;max-height:100px">
+          <img id="furniture-photo-img" style="width:100%;object-fit:contain;max-height:100px;border-radius:8px">
+        </div>
+      </div>
+
+      <!-- Séparateur OU -->
+      <div class="or-divider"><span>OU</span></div>
+
+      <!-- BLOC B : Via Claude (étapes) -->
+      <div class="add-bloc">
+        <div class="add-bloc-title">✦ Générer un dessin avec Claude</div>
+        <p class="add-bloc-desc">Claude va redessiner ton meuble en style dessin au trait !</p>
+
+        <div class="step-row">
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <div class="step-label">Copie ce prompt</div>
+            <div class="step-prompt">Redessine ce meuble en SVG minimaliste, vu exactement de face, représenté VIDE. Traits blancs sur fond noir, viewBox="0 0 90 H" (adapte H), stroke="#fff", fill="none", stroke-width entre 1 et 1.5, stroke-linecap="round". Silhouette extérieure + séparations des cases uniquement. Max 20 éléments, aucun texte. Réponds UNIQUEMENT avec le code SVG.</div>
+            <button onclick="copyFurniturePrompt()" id="copy-furniture-prompt-btn" class="step-btn-copy">Copier 📋</button>
+          </div>
+        </div>
+
+        <div class="step-row">
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <div class="step-label">Ouvre Claude.ai, envoie ta photo + le prompt</div>
+            <button onclick="window.open('https://claude.ai','_blank')" class="step-btn-claude">Ouvrir Claude.ai ✦</button>
+          </div>
+        </div>
+
+        <div class="step-row">
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <div class="step-label">Copie le code SVG et colle-le ici</div>
+            <textarea id="in-furniture-svg-paste" placeholder="Colle le code SVG ici…" class="svg-textarea" oninput="previewFurnitureSVG()"></textarea>
+            <div id="furniture-svg-preview" style="display:none;margin-top:6px;align-items:center;justify-content:center;background:#000;border:0.5px solid #333;border-radius:8px;padding:8px"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('modal-add-furniture')">Annuler</button>
+        <button class="btn-confirm" onclick="addFurniture()">Ajouter ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL : ajouter case -->
+  <div class="modal-overlay" id="modal-add-case">
+    <div class="modal">
+      <h3>Nouvelle case</h3>
+      <input id="in-case-name" placeholder="Nom de la case">
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('modal-add-case')">Annuler</button>
+        <button class="btn-confirm" onclick="addCase()">Ajouter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL : choisir où ranger l'objet -->
+  <div class="modal-overlay" id="modal-choose-location">
+    <div class="modal">
+      <h3>Où ranger cet objet ?</h3>
+      <select id="in-obj-furniture" onchange="updateCaseSelect()"></select>
+      <select id="in-obj-case"></select>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('modal-choose-location')">Annuler</button>
+        <button class="btn-confirm" onclick="confirmObjectLocation()">Suivant →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL : ajouter objet -->
+  <div class="modal-overlay" id="modal-add-object">
+    <div class="modal">
+      <h3>✨ Nouvel objet</h3>
+      <input id="in-object-name" placeholder="Nom de l'objet (ex: Réveil lapin)">
+
+      <!-- BLOC A : Photo directe -->
+      <div class="add-bloc">
+        <div class="add-bloc-title">📷 Ajouter une photo</div>
+        <p class="add-bloc-desc">Prends une photo de l'objet et ajoute-la directement.</p>
+        <input type="file" id="in-object-photo" accept="image/*" class="file-input">
+        <div id="object-photo-preview" style="display:none;margin-top:6px;border-radius:8px;overflow:hidden;max-height:80px">
+          <img id="object-photo-img" style="width:100%;object-fit:contain;max-height:80px;border-radius:8px">
+        </div>
+      </div>
+
+      <!-- Séparateur OU -->
+      <div class="or-divider"><span>OU</span></div>
+
+      <!-- BLOC B : Via Claude (étapes) -->
+      <div class="add-bloc">
+        <div class="add-bloc-title">✦ Générer un dessin avec Claude</div>
+        <p class="add-bloc-desc">Claude va redessiner ton objet en style dessin au trait !</p>
+
+        <div class="step-row">
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <div class="step-label">Copie ce prompt</div>
+            <div class="step-prompt">Redessine l'objet sur cette photo en SVG minimaliste. Traits blancs sur fond noir, viewBox="0 0 80 80", stroke="#fff", fill="none", stroke-width entre 1 et 1.5, stroke-linecap="round". Max 15 éléments, aucun texte. Réponds UNIQUEMENT avec le code SVG.</div>
+            <button onclick="copyStylePrompt()" id="copy-style-btn" class="step-btn-copy">Copier 📋</button>
+          </div>
+        </div>
+
+        <div class="step-row">
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <div class="step-label">Ouvre Claude.ai, envoie ta photo + le prompt</div>
+            <button onclick="window.open('https://claude.ai','_blank')" class="step-btn-claude">Ouvrir Claude.ai ✦</button>
+          </div>
+        </div>
+
+        <div class="step-row">
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <div class="step-label">Copie le code SVG et colle-le ici</div>
+            <textarea id="in-object-svg-paste" placeholder="Colle le code SVG ici…" class="svg-textarea" oninput="previewPastedSVG()"></textarea>
+            <div id="svg-paste-preview" style="display:none;margin-top:6px;align-items:center;justify-content:center;background:#000;border:0.5px solid #333;border-radius:8px;padding:8px"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="svg-gen-status" style="display:none" class="generating-indicator">
+        <div class="spinner"></div><span>Génération en cours…</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('modal-add-object')">Annuler</button>
+        <button class="btn-confirm" id="btn-add-obj" onclick="addObject()">Ajouter ✓</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- MODAL : confirmation suppression -->
+  <div class="modal-overlay" id="modal-confirm-delete">
+    <div class="modal">
+      <h3 id="delete-modal-title">Supprimer ?</h3>
+      <p id="delete-modal-msg" style="font-size:13px;color:#888;line-height:1.5"></p>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('modal-confirm-delete')">Annuler</button>
+        <button class="btn-delete-confirm" id="btn-delete-confirm">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let data = {
+    furniture: [
+      {
+        id: 'f1', name: 'Meuble rose',
+        cases: [
+          { id: 'c1', name: 'Case 1', objects: [] },
+          { id: 'c2', name: 'Case 2', objects: [
+            { id: 'o1', name: 'Réveil lapin', photo: null, svg: null }
+          ]},
+          { id: 'c3', name: 'Case 3', objects: [] }
+        ]
+      }
+    ]
+  };
+
+  let currentFurnitureId = null;
+  let currentCaseId = null;
+  let highlightCaseId = null;
+  let addingFromHome = false;
+
+  // ── Menu + ────────────────────────────────────────────────────────────────
+  function togglePlusMenu(menuId, e) {
+    e.stopPropagation();
+    const menu = document.getElementById(menuId);
+    const isOpen = menu.classList.contains('open');
+    document.querySelectorAll('.plus-menu').forEach(m => m.classList.remove('open'));
+    if (!isOpen) menu.classList.add('open');
+  }
+  function closeAllMenus() { document.querySelectorAll('.plus-menu').forEach(m => m.classList.remove('open')); }
+  document.addEventListener('click', closeAllMenus);
+
+  // ── Navigation ─────────────────────────────────────────────────────────────
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    if (name === 'home') renderHome();
+    if (name === 'detail') renderDetail();
+    if (name === 'objects') renderObjects();
+  }
+
+  // ── SVG meuble (accueil) ──────────────────────────────────────────────────
+  function drawFurnitureSVG(f) {
+    const n = f.cases.length;
+    const side = 80, border = 5;
+    const W = side + border * 2, H = n * side + border * 2;
+    let s = '';
+    for (let i = 0; i < n; i++)
+      s += `<rect x="${border}" y="${border + i * side}" width="${side}" height="${side}" fill="none" stroke="#fff" stroke-width="0.7"/>`;
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${W}" height="${H}" fill="#000"/>
+      <rect x="${border/2}" y="${border/2}" width="${W-border}" height="${H-border}" rx="2" fill="none" stroke="#fff" stroke-width="1.3"/>
+      ${s}</svg>`;
+  }
+
+  // ── Détail meuble (cliquable) ─────────────────────────────────────────────
+  function renderDetail() {
+    const f = data.furniture.find(x => x.id === currentFurnitureId);
+    if (!f) return;
+    document.getElementById('detail-title').textContent = f.name;
+    const n = f.cases.length;
+    const side = 140, border = 8;
+    const W = side + border * 2, H = n * side + border * 2;
+    let s = '';
+    f.cases.forEach((c, i) => {
+      const x = border, y = border + i * side;
+      const isHL = c.id === highlightCaseId;
+      s += `<g style="cursor:pointer" onclick="openCase('${c.id}')">
+        <rect x="${x}" y="${y}" width="${side}" height="${side}" fill="rgba(255,255,255,0.02)" stroke="#fff" stroke-width="0.8" class="case-hover${isHL ? ' case-blink' : ''}"/>
+        <text x="${x+side/2}" y="${y+side/2+5}" text-anchor="middle" font-size="11" fill="#555" font-family="sans-serif">${c.objects.length} objet${c.objects.length>1?'s':''}</text>
+      </g>`;
+    });
+    highlightCaseId = null;
+    document.getElementById('detail-container').innerHTML = `
+      <p class="detail-hint">Cliquez sur une case pour voir les objets</p>
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        <rect width="${W}" height="${H}" fill="#000"/>
+        <rect x="${border/2}" y="${border/2}" width="${W-border}" height="${H-border}" rx="3" fill="none" stroke="#fff" stroke-width="1.5"/>
+        ${s}</svg>`;
+  }
+
+  function openCase(caseId) { currentCaseId = caseId; highlightCaseId = null; showPage('objects'); }
+
+  // ── SVG objet ─────────────────────────────────────────────────────────────
+  function drawObjectSVG(obj, W, H) {
+    if (obj.photo) return `<img src="${obj.photo}" style="width:${W}px;height:${H}px;object-fit:contain;border-radius:6px">`;
+    if (obj.svg) return `<div style="width:${W}px;height:${H}px;display:flex;align-items:center;justify-content:center">${obj.svg}</div>`;
+    const n = obj.name.toLowerCase();
+    if (n.includes('réveil') || n.includes('reveil') || n.includes('lapin')) {
+      return `<svg width="${W}" height="${H}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <rect width="80" height="80" fill="#000"/>
+        <ellipse cx="29" cy="18" rx="5" ry="13" fill="none" stroke="#fff" stroke-width="1.2"/>
+        <ellipse cx="51" cy="18" rx="5" ry="13" fill="none" stroke="#fff" stroke-width="1.2"/>
+        <circle cx="40" cy="46" r="22" fill="none" stroke="#fff" stroke-width="1.4"/>
+        <circle cx="40" cy="46" r="16" fill="none" stroke="#fff" stroke-width="0.7"/>
+        <line x1="40" y1="46" x2="40" y2="34" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="40" y1="46" x2="50" y2="51" stroke="#fff" stroke-width="1" stroke-linecap="round"/>
+        <circle cx="33" cy="40" r="2" fill="none" stroke="#fff" stroke-width="0.9"/>
+        <circle cx="47" cy="40" r="2" fill="none" stroke="#fff" stroke-width="0.9"/>
+        <ellipse cx="40" cy="45" rx="2" ry="1.2" fill="none" stroke="#fff" stroke-width="0.8"/>
+        <path d="M36 49 Q40 53 44 49" fill="none" stroke="#fff" stroke-width="0.9"/>
+        <line x1="31" y1="68" x2="26" y2="74" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="49" y1="68" x2="54" y2="74" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>`;
+    }
+    const initials = obj.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+    return `<svg width="${W}" height="${H}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+      <rect width="80" height="80" fill="#000"/>
+      <rect x="16" y="16" width="48" height="48" rx="8" fill="none" stroke="#fff" stroke-width="1.2"/>
+      <text x="40" y="46" text-anchor="middle" dominant-baseline="central" font-size="18" fill="#fff" font-family="sans-serif">${initials}</text>
+    </svg>`;
+  }
+
+  // ── Génération SVG via Claude API ─────────────────────────────────────────
+  async function generateObjectSVG(objectName) {
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content:
+            `Dessine "${objectName}" en SVG minimaliste. Règles strictes :
+- viewBox="0 0 80 80" uniquement
+- Fond obligatoire : <rect width="80" height="80" fill="#000"/>
+- Traits blancs uniquement : stroke="#fff", fill="none", stroke-width 1 à 1.5, stroke-linecap="round"
+- Dessin simple et reconnaissable, max 15 éléments
+- Aucun texte, aucune autre couleur
+- Réponds UNIQUEMENT avec le code SVG, sans markdown ni explication`
+          }]
+        })
+      });
+      const d = await res.json();
+      const text = d.content.map(b => b.text||'').join('').trim();
+      const match = text.match(/<svg[\s\S]*?<\/svg>/i);
+      return match ? match[0] : null;
+    } catch { return null; }
+  }
+
+  // ── Render objets ─────────────────────────────────────────────────────────
+  function renderObjects() {
+    const f = data.furniture.find(x => x.id === currentFurnitureId);
+    if (!f) return;
+    const c = f.cases.find(x => x.id === currentCaseId);
+    if (!c) return;
+    document.getElementById('objects-title').textContent = f.name + ' · Case ' + (f.cases.indexOf(c)+1);
+    const grid = document.getElementById('objects-grid');
+    grid.innerHTML = '';
+    if (!c.objects.length) {
+      grid.innerHTML = '<p style="color:#555;font-size:14px;padding:10px;grid-column:span 2">Aucun objet. Appuyez sur + pour en ajouter.</p>';
+      return;
+    }
+    c.objects.forEach(obj => {
+      const card = document.createElement('div');
+      card.className = 'object-card';
+      card.innerHTML = drawObjectSVG(obj, 80, 80) + `<span class="obj-name">${obj.name}</span>
+        <button class="delete-btn" title="Supprimer cet objet">✕</button>`;
+      card.querySelector('.delete-btn').onclick = e => { e.stopPropagation(); confirmDelete('object', obj.id); };
+      grid.appendChild(card);
+    });
+  }
+
+  function renderHome() {
+    const list = document.getElementById('furniture-list');
+    list.innerHTML = '';
+    data.furniture.forEach(f => {
+      const card = document.createElement('div');
+      card.className = 'furniture-card';
+      card.innerHTML = drawFurnitureSVG(f) + `<span class="furniture-name">${f.name}</span>
+        <button class="delete-btn" title="Supprimer ce meuble">✕</button>`;
+      card.querySelector('.delete-btn').onclick = e => { e.stopPropagation(); confirmDelete('furniture', f.id); };
+      card.onclick = () => { currentFurnitureId = f.id; showPage('detail'); };
+      list.appendChild(card);
+    });
+  }
+
+  // ── Modals ────────────────────────────────────────────────────────────────
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function openAddFurniture() {
+    closeAllMenus();
+    document.getElementById('in-furniture-name').value = '';
+    document.getElementById('in-furniture-cases').value = '3';
+    document.getElementById('in-furniture-photo').value = '';
+    document.getElementById('in-furniture-svg-paste').value = '';
+    document.getElementById('furniture-svg-preview').style.display = 'none';
+    document.getElementById('furniture-photo-preview').style.display = 'none';
+    document.getElementById('in-furniture-photo').onchange = function() {
+      const file = this.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          document.getElementById('furniture-photo-img').src = e.target.result;
+          document.getElementById('furniture-photo-preview').style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      } else {
+        document.getElementById('furniture-photo-preview').style.display = 'none';
+      }
+    };
+    openModal('modal-add-furniture');
+  }
+  function openAddCase() { closeAllMenus(); openModal('modal-add-case'); }
+
+  function openAddObjectFromHome() {
+    closeAllMenus();
+    addingFromHome = true;
+    const sel = document.getElementById('in-obj-furniture');
+    sel.innerHTML = '';
+    data.furniture.forEach(f => {
+      const o = document.createElement('option');
+      o.value = f.id; o.textContent = f.name; sel.appendChild(o);
+    });
+    updateCaseSelect();
+    openModal('modal-choose-location');
+  }
+
+  function updateCaseSelect() {
+    const f = data.furniture.find(x => x.id === document.getElementById('in-obj-furniture').value);
+    const sel = document.getElementById('in-obj-case');
+    sel.innerHTML = '';
+    if (f) f.cases.forEach((c,i) => {
+      const o = document.createElement('option');
+      o.value = c.id; o.textContent = 'Case '+(i+1); sel.appendChild(o);
+    });
+  }
+
+  function confirmObjectLocation() {
+    currentFurnitureId = document.getElementById('in-obj-furniture').value;
+    currentCaseId = document.getElementById('in-obj-case').value;
+    closeModal('modal-choose-location');
+    openAddObject();
+  }
+
+  function openAddObject() {
+    closeAllMenus();
+    document.getElementById('in-object-name').value = '';
+    document.getElementById('in-object-photo').value = '';
+    document.getElementById('in-object-svg-paste').value = '';
+    document.getElementById('svg-paste-preview').style.display = 'none';
+    document.getElementById('object-photo-preview').style.display = 'none';
+    document.getElementById('svg-gen-status').style.display = 'none';
+    document.getElementById('btn-add-obj').disabled = false;
+    // Preview photo en temps réel
+    document.getElementById('in-object-photo').onchange = function() {
+      const file = this.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          document.getElementById('object-photo-img').src = e.target.result;
+          document.getElementById('object-photo-preview').style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      } else {
+        document.getElementById('object-photo-preview').style.display = 'none';
+      }
+    };
+    openModal('modal-add-object');
+  }
+
+  async function addObject() {
+    const name = document.getElementById('in-object-name').value.trim();
+    if (!name) return;
+    const f = data.furniture.find(x => x.id === currentFurnitureId);
+    const c = f && f.cases.find(x => x.id === currentCaseId);
+    if (!c) return;
+
+    const file = document.getElementById('in-object-photo').files[0];
+    const svgPaste = document.getElementById('in-object-svg-paste').value.trim();
+
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        c.objects.push({ id:'o'+Date.now(), name, photo: e.target.result, svg: null });
+        closeModal('modal-add-object');
+        finishAddObject();
+      };
+      reader.readAsDataURL(file);
+    } else if (svgPaste) {
+      const match = svgPaste.match(/<svg[\s\S]*?<\/svg>/i);
+      c.objects.push({ id:'o'+Date.now(), name, photo: null, svg: match ? match[0] : null });
+      closeModal('modal-add-object');
+      finishAddObject();
+    } else {
+      // Aucune image : initiales
+      c.objects.push({ id:'o'+Date.now(), name, photo: null, svg: null });
+      closeModal('modal-add-object');
+      finishAddObject();
+    }
+  }
+
+  function finishAddObject() {
+    if (addingFromHome) { addingFromHome = false; showPage('objects'); }
+    else renderObjects();
+  }
+
+  function addFurniture() {
+    const name = document.getElementById('in-furniture-name').value.trim();
+    const n = parseInt(document.getElementById('in-furniture-cases').value) || 3;
+    if (!name) return;
+    const cases = Array.from({length:n}, (_,i) => ({ id:'c'+Date.now()+i, name:`Case ${i+1}`, objects:[] }));
+    data.furniture.push({ id:'f'+Date.now(), name, cases });
+    closeModal('modal-add-furniture');
+    document.getElementById('in-furniture-name').value = '';
+    renderHome();
+  }
+
+  function addCase() {
+    const name = document.getElementById('in-case-name').value.trim();
+    if (!name) return;
+    const f = data.furniture.find(x => x.id === currentFurnitureId);
+    if (!f) return;
+    f.cases.push({ id:'c'+Date.now(), name, objects:[] });
+    closeModal('modal-add-case');
+    document.getElementById('in-case-name').value = '';
+    renderDetail();
+  }
+
+  const STYLE_PROMPT_TEXT = `Redessine l'objet sur cette photo en SVG minimaliste. Traits blancs sur fond noir, viewBox="0 0 80 80", stroke="#fff", fill="none", stroke-width entre 1 et 1.5, stroke-linecap="round". Max 15 éléments, aucun texte. Réponds UNIQUEMENT avec le code SVG.`;
+
+  function copyStylePrompt() {
+    navigator.clipboard.writeText(STYLE_PROMPT_TEXT).then(() => {
+      const btn = document.getElementById('copy-style-btn');
+      btn.textContent = '✓ Copié !';
+      setTimeout(() => btn.textContent = 'Copier le prompt', 2000);
+    });
+  }
+
+  function previewPastedSVG() {
+    const val = document.getElementById('in-object-svg-paste').value.trim();
+    const preview = document.getElementById('svg-paste-preview');
+    const match = val.match(/<svg[\s\S]*?<\/svg>/i);
+    if (match) { preview.style.display = 'flex'; preview.innerHTML = match[0]; }
+    else { preview.style.display = 'none'; preview.innerHTML = ''; }
+  }
+
+  // ── Suppression ───────────────────────────────────────────────────────────
+  function confirmDelete(type, id) {
+    let title, msg;
+    if (type === 'furniture') {
+      const f = data.furniture.find(x => x.id === id);
+      title = 'Supprimer ce meuble ?';
+      msg = `"${f.name}" et tous ses objets seront supprimés définitivement.`;
+    } else {
+      let obj;
+      data.furniture.forEach(f => f.cases.forEach(c => c.objects.forEach(o => { if (o.id === id) obj = o; })));
+      title = 'Supprimer cet objet ?';
+      msg = `"${obj.name}" sera supprimé définitivement.`;
+    }
+    document.getElementById('delete-modal-title').textContent = title;
+    document.getElementById('delete-modal-msg').textContent = msg;
+    document.getElementById('btn-delete-confirm').onclick = () => executeDelete(type, id);
+    openModal('modal-confirm-delete');
+  }
+
+  function executeDelete(type, id) {
+    if (type === 'furniture') {
+      data.furniture = data.furniture.filter(f => f.id !== id);
+      closeModal('modal-confirm-delete');
+      renderHome();
+    } else {
+      data.furniture.forEach(f => f.cases.forEach(c => {
+        c.objects = c.objects.filter(o => o.id !== id);
+      }));
+      closeModal('modal-confirm-delete');
+      renderObjects();
+    }
+  }
+
+  renderHome();
+  function doSearch(q) {
+    const info = document.getElementById('search-info');
+    if (!q.trim()) { info.style.display = 'none'; renderHome(); return; }
+    q = q.toLowerCase();
+    const results = [];
+    data.furniture.forEach(f => f.cases.forEach(c => c.objects.forEach(obj => {
+      if (obj.name.toLowerCase().includes(q)) results.push({ obj, case: c, furniture: f, furnitureName: f.name });
+    })));
+    info.style.display = 'block';
+    info.textContent = results.length ? results.length+' résultat(s) pour "'+q+'"' : 'Aucun objet trouvé pour "'+q+'"';
+    const list = document.getElementById('furniture-list');
+    list.innerHTML = '';
+    results.forEach(r => {
+      const card = document.createElement('div');
+      card.className = 'furniture-card';
+      card.style.cssText = 'flex-direction:row;justify-content:flex-start;gap:12px;align-items:center';
+      const caseNum = r.furniture.cases.indexOf(r.case)+1;
+      card.innerHTML = `<div style="flex-shrink:0">${drawObjectSVG(r.obj,50,50)}</div>
+        <div style="display:flex;flex-direction:column;gap:5px;flex:1">
+          <span style="font-size:14px;color:#fff">${r.obj.name}</span>
+          <span style="font-size:12px;color:#888">${r.furnitureName}</span>
+          <span style="font-size:11px;color:#555">Case ${caseNum}</span>
+        </div>
+        <span style="font-size:18px;color:#555">›</span>`;
+      card.onclick = () => {
+        document.getElementById('search-input').value = '';
+        document.getElementById('search-info').style.display = 'none';
+        currentFurnitureId = r.furniture.id;
+        currentCaseId = r.case.id;
+        highlightCaseId = r.case.id;
+        showPage('detail');
+      };
+      list.appendChild(card);
+    });
+  }
+
+  renderHome();
+</script>
+</body>
+</html>
